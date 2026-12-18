@@ -11,8 +11,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Unzip project
-        run: unzip -o VoiceAgentAI_*.zip
+      - name: Unzip project and fix theme
+        run: |
+          unzip -o VoiceAgentAI_*.zip
+          sed -i 's/@style\/Theme.Material3.Dark.NoActionBar/@android:style\/Theme.Material.NoActionBar/g' VoiceAgentAI/app/src/main/AndroidManifest.xml
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
