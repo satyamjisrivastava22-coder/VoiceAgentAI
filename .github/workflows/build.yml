@@ -11,10 +11,33 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Unzip project and fix theme
+      - name: Unzip and patch all syntax fixes
         run: |
           unzip -o VoiceAgentAI_*.zip
-          sed -i 's/@style\/Theme.Material3.Dark.NoActionBar/@android:style\/Theme.Material.NoActionBar/g' VoiceAgentAI/app/src/main/AndroidManifest.xml
+          python3 - << 'PY'
+          # 1. Fix AndroidManifest theme
+          m = "VoiceAgentAI/app/src/main/AndroidManifest.xml"
+          t = open(m).read().replace("@style/Theme.Material3.Dark.NoActionBar", "@android:style/Theme.Material.NoActionBar")
+          open(m, "w").write(t)
+
+          # 2. Fix WakeWordService.kt unescaped quotes
+          w = "VoiceAgentAI/app/src/main/java/com/voiceagent/ai/service/WakeWordService.kt"
+          s = open(w).read()
+          s = s.replace('notif("Sleeping — waiting for "${prefs.wakeWordName}"")', 'notif("Sleeping - waiting for " + prefs.wakeWordName)')
+          s = s.replace('_status.value = "SLEEP — Say "${prefs.wakeWordName}" to wake up"', '_status.value = "SLEEP - Say " + prefs.wakeWordName + " to wake up"')
+          s = s.replace('_status.value = "AWAKE — Heard "$wakeName""', '_status.value = "AWAKE - Heard " + wakeName')
+          s = s.replace('_status.value = "SLEEP — Ignored (say "$wakeName" first)"', '_status.value = "SLEEP - Ignored (say " + wakeName + " first)"')
+          s = s.replace('_status.value = "SLEEP — Going quiet until "$wakeName""', '_status.value = "SLEEP - Going quiet until " + wakeName')
+          open(w, "w").write(s)
+
+          # 3. Fix DocumentGenerator.kt CSV quoting line
+          d = "VoiceAgentAI/app/src/main/java/com/voiceagent/ai/tools/DocumentGenerator.kt"
+          lines = open(d).readlines()
+          for i, line in enumerate(lines):
+              if 'cell.replace(' in line:
+                  lines[i] = '            row.joinToString(",") { cell -> "\\"" + cell.replace("\\"", "\\"\\"") + "\\"" }\n'
+          open(d, "w").writelines(lines)
+          PY
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
